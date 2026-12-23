@@ -1,6 +1,6 @@
 <h1 align="center">wiup</h1>
-<p align="center"><strong>Mac의 Wi-Fi를 살피고, 허용한 범위에서 연결을 복구하고,<br>직접 해야 할 일이 생기면 해결 방법을 알려주는 메뉴 막대 앱</strong></p>
-<p align="center">macOS 14+ · Swift · SwiftUI &amp; AppKit · 한국어 UI</p>
+<p align="center"><strong>Mac의 Wi-Fi를 지켜보다가 문제가 생기면<br>허용한 범위에서 복구하고, 필요한 조치를 알려주는 앱</strong></p>
+<p align="center">macOS 14+ · 메뉴 막대에서 실행 · Swift · SwiftUI &amp; AppKit · 한국어 UI</p>
 <p align="center"><a href="#주요-기능">주요 기능</a> · <a href="#설치">설치</a> · <a href="#상황별-시작하기">상황별 시작하기</a> · <a href="#자동-조치-조건">자동 조치 조건</a> · <a href="#개인정보와-통신">개인정보</a> · <a href="GUIDE.md">전체 사용 안내</a></p>
 
 <p align="center"><img width="760" alt="wiup 모니터에서 최근 15분의 무선 신호와 공유기 및 인터넷 응답을 확인하는 예시" src="docs/panel-3.png"></p>
