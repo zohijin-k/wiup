@@ -107,58 +107,60 @@ public struct Policy {
 
 public enum Outcome: String {
   case unavailable = "전환 보류 · 저장된 보호망과 신호를 확인해 줘요"
-  case busy = "전환 보류 · 오디오 사용이나 전송이 끝나면 다시 확인해요"
+  case heldForAudio = "전환 보류 · 오디오 사용이 끝나면 다시 확인해요"
+  case heldForTransfer = "전환 보류 · 데이터 전송이 줄면 다시 확인해요"
+  case heldUnknown = "전환 보류 · 오디오나 전송 상태를 확인하지 못했어요"
   case dryRun = "모의 실행 · 우선 Wi-Fi로 전환할 수 있어요"
   case changed = "우선 Wi-Fi 연결과 인터넷 응답을 확인했어요"
   case retained = "전환 실패 · 원래 연결을 유지했어요"
   case restored = "검증 실패 · 원래 Wi-Fi로 복구했어요"
   case failed = "복구 확인 실패 · Wi-Fi 설정을 확인해 주세요"
   case cancelled = "연결이 바뀌어 전환을 중단했어요"
-}
 
-/// Moving to a preferred network is optional, so it must not interrupt work in progress.
-public enum ActivityCheck {
-  /// Bytes in either direction over about one second, roughly 0.5 Mbps. Ordinary
-  /// background traffic often passes the stricter 32 KiB limit used for reconnects.
-  public static let limit: UInt64 = 65536
-  /// Audio only needs protection while the internet responds. Transfers can be local,
-  /// so unknown or busy traffic counters always hold the switch.
-  public static func clear(
-    online: Bool, audioIdle: Bool, before: ByteCount?, after: ByteCount?
-  ) -> Bool {
-    guard let before, let after, after.down >= before.down, after.up >= before.up,
-      after.down - before.down < limit, after.up - before.up < limit
-    else { return false }
-    return !online || audioIdle
-  }
+  public var hold: ActivityHold? { ActivityHold.allCases.first { $0.outcome == self } }
 }
 
 public protocol Adapter {
   func ready(_ rules: Rules) -> Bool
-  /// Checked last, before the cooldown is reserved. A hold is not an attempt.
-  func idle() -> Bool
+  /// Checked before the cooldown is reserved. A hold is not an attempt.
+  func activity() -> ActivityHold?
+  /// A quick repeat, because joining scans for several seconds before it changes anything.
+  func lateActivity() -> ActivityHold?
   func current() -> String?
-  func join(_ name: String) -> Bool
+  /// Call `proceed` immediately before the change and stop if it returns false.
+  func join(_ name: String, proceed: () -> Bool) -> Bool
   func verify() -> Link
 }
 
 extension Adapter {
-  public func idle() -> Bool { true }
+  public func activity() -> ActivityHold? { nil }
+  public func lateActivity() -> ActivityHold? { nil }
 }
 
 public enum Recovery {
-  // The caller must durably reserve the cooldown before any mutation.
+  // The caller must durably reserve the cooldown before any mutation. It is released
+  // only when a late hold guarantees that nothing was changed.
   public static func run(
-    _ rules: Rules, adapter: Adapter, willJoin: () -> Void = {}, reserve: () -> Bool
+    _ rules: Rules, adapter: Adapter, willJoin: () -> Void = {}, release: () -> Void = {},
+    reserve: () -> Bool
   ) -> Outcome {
     guard rules.valid, rules.mode != .monitor, adapter.current() == rules.source,
       adapter.ready(rules), adapter.current() == rules.source
     else { return .unavailable }
-    guard adapter.idle() else { return .busy }
+    if let hold = adapter.activity() { return hold.outcome }
     if rules.mode == .preview { return .dryRun }
     guard reserve(), adapter.current() == rules.source else { return .cancelled }
     willJoin()
-    guard adapter.join(rules.target) else { return .cancelled }
+    var late: ActivityHold?
+    let joined = adapter.join(rules.target) {
+      late = adapter.lateActivity()
+      return late == nil
+    }
+    if let late {
+      release()
+      return late.outcome
+    }
+    guard joined else { return .cancelled }
     var passes = 0
     for _ in 0..<3 {
       let result = adapter.verify()
@@ -173,7 +175,7 @@ public enum Recovery {
     let name = adapter.current()
     if name == rules.source { return .retained }
     guard name == rules.target else { return .cancelled }
-    guard adapter.join(rules.source) else { return .failed }
+    guard adapter.join(rules.source, proceed: { true }) else { return .failed }
     for _ in 0..<2 {
       let result = adapter.verify()
       if result.name == rules.source && result.sample.active && result.sample.remote != nil {

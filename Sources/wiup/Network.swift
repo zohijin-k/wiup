@@ -343,15 +343,25 @@ struct MacAdapter: Adapter {
     }
     return true
   }
-  func idle() -> Bool {
-    guard protectsActivity else { return true }
-    guard let id = wifi?.interfaceName, let before = HomeClient.macCount(id) else { return false }
+  func activity() -> ActivityHold? {
+    guard protectsActivity else { return nil }
+    guard let id = wifi?.interfaceName, let before = HomeClient.macCount(id) else {
+      return .unknown
+    }
     Thread.sleep(forTimeInterval: 1)
-    return ActivityCheck.clear(
-      online: sourceOnline, audioIdle: AudioActivity.idle(), before: before,
+    return ActivityHold.check(
+      online: sourceOnline, audio: AudioActivity.active(), before: before,
       after: HomeClient.macCount(id))
   }
-  func join(_ name: String) -> Bool {
+  func lateActivity() -> ActivityHold? {
+    guard protectsActivity, sourceOnline else { return nil }
+    switch AudioActivity.active() {
+    case true?: return .audio
+    case nil: return .unknown
+    case false?: return nil
+    }
+  }
+  func join(_ name: String, proceed: () -> Bool) -> Bool {
     guard let device = wifi, let id = device.interfaceName, let expectedSource,
       let fromKey = currentKey(), name == expectedSource.name || fromKey == expectedSource,
       permitsCurrent(fromKey, in: profiles)
@@ -409,7 +419,7 @@ struct MacAdapter: Adapter {
         !forward || stillAssociated(from)
       else { return false }
     }
-    guard permitsCurrent(fromKey, in: profiles) else { return false }
+    guard permitsCurrent(fromKey, in: profiles), proceed() else { return false }
     _ = Command.read("/usr/sbin/networksetup", ["-setairportnetwork", id, name], limit: 18)
     return true
   }

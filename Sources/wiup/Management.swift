@@ -83,7 +83,12 @@ struct Management: View {
     }
     if model.ssid == rule.target { return "이미 우선 Wi-Fi를 사용 중이에요. 지금은 할 일이 없어요." }
     if model.ssid != rule.source { return "보조 Wi-Fi에 연결되면 조건을 확인해요." }
-    if model.heldForActivity { return "오디오 사용이나 전송이 끝나면 전환 조건을 다시 확인해요." }
+    switch model.lastHold {
+    case .audio: return "오디오를 사용 중이라 연결을 유지해요. 끝나면 다시 확인할게요."
+    case .transfer: return "데이터를 전송 중이라 연결을 유지해요. 줄어들면 다시 확인할게요."
+    case .unknown: return "오디오나 전송 상태를 확인하지 못해 연결을 유지해요."
+    case nil: break
+    }
     return rule.mode == .preview
       ? "결과는 관측 기록 → 상태 변화 · 조치에서 볼 수 있어요." : "우선 Wi-Fi의 신호와 전환 조건을 확인하고 있어요."
   }

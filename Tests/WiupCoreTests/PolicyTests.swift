@@ -18,13 +18,19 @@ private func link(_ name: String? = "Home", _ time: Double = 0, ok: Bool = true)
 private final class Fake: Adapter {
   var name: String? = "Home"
   var available = true
-  var inactive = true
+  var hold: ActivityHold?
+  var late: ActivityHold?
+  var lateAfterFirst: ActivityHold?
+  var refuses = false
   var changes = [String]()
   var responses = [Link]()
   func current() -> String? { name }
   func ready(_ rules: Rules) -> Bool { available }
-  func idle() -> Bool { inactive }
-  func join(_ name: String) -> Bool {
+  func activity() -> ActivityHold? { hold }
+  func lateActivity() -> ActivityHold? { late }
+  func join(_ name: String, proceed: () -> Bool) -> Bool {
+    guard !refuses, proceed() else { return false }
+    late = lateAfterFirst
     changes.append(name)
     self.name = name
     return true
@@ -96,30 +102,62 @@ private final class Fake: Adapter {
   #expect(fake.changes.isEmpty)
 }
 @Test func holdsWhileMacIsInUse() {
-  for mode in [Mode.automatic, .preview] {
-    let fake = Fake()
-    fake.inactive = false
-    // A hold must not consume the one-hour cooldown.
-    let outcome = Recovery.run(
-      rules(mode), adapter: fake, willJoin: { Issue.record("unexpected switch") },
-      reserve: {
-        Issue.record("unexpected write")
-        return true
-      })
-    #expect(outcome == .busy)
-    #expect(fake.changes.isEmpty)
+  for hold in ActivityHold.allCases {
+    for mode in [Mode.automatic, .preview] {
+      let fake = Fake()
+      fake.hold = hold
+      // A hold must not consume the one-hour cooldown.
+      let outcome = Recovery.run(
+        rules(mode), adapter: fake, willJoin: { Issue.record("unexpected switch") },
+        reserve: {
+          Issue.record("unexpected write")
+          return true
+        })
+      #expect(outcome == hold.outcome && outcome.hold == hold)
+      #expect(fake.changes.isEmpty)
+    }
   }
   let fake = Fake()
-  fake.inactive = false
-  #expect(Recovery.run(rules(), adapter: fake) { true } == .busy)
-  fake.inactive = true
+  fake.hold = .audio
+  #expect(Recovery.run(rules(), adapter: fake) { true } == .heldForAudio)
+  fake.hold = nil
   #expect(Recovery.run(rules(), adapter: fake) { true } == .changed)
 }
-@Test func unavailableNetworkIsNotReportedAsBusy() {
+@Test func lateCallStopsBeforeTheChangeAndReleasesCooldown() {
+  let fake = Fake()
+  fake.late = .audio
+  var steps = [String]()
+  let outcome = Recovery.run(
+    rules(), adapter: fake, release: { steps.append("release") },
+    reserve: {
+      steps.append("reserve")
+      return true
+    })
+  #expect(outcome == .heldForAudio)
+  #expect(steps == ["reserve", "release"])
+  #expect(fake.changes.isEmpty && fake.name == "Home")
+}
+@Test func realAttemptsKeepCooldown() {
+  // Refused, verified and rolled back. A call during rollback must not strand the Mac.
+  for (refuses, responses, expected) in [
+    (true, [], Outcome.cancelled), (false, [], .changed),
+    (false, Array(repeating: link("Home 5G", ok: false), count: 3), .restored),
+  ] {
+    let fake = Fake()
+    fake.refuses = refuses
+    fake.responses = responses
+    fake.lateAfterFirst = .audio
+    let outcome = Recovery.run(
+      rules(), adapter: fake, release: { Issue.record("cooldown released") }, reserve: { true })
+    #expect(outcome == expected)
+  }
+}
+@Test func unavailableNetworkIsNotReportedAsHeld() {
   let fake = Fake()
   fake.available = false
-  fake.inactive = false
-  #expect(Recovery.run(rules(), adapter: fake) { true } == .unavailable)
+  fake.hold = .audio
+  let outcome = Recovery.run(rules(), adapter: fake) { true }
+  #expect(outcome == .unavailable && outcome.hold == nil)
 }
 @Test func heldSwitchIsReconsideredAfterThreeObservations() {
   var policy = Policy()
@@ -127,23 +165,6 @@ private final class Fake: Adapter {
     policy.eligible(link("Home", Double($0 * 30)), rules: rules(), lastAction: nil)
   }
   #expect(checks == [false, false, true, false, false, true])
-}
-@Test func activityCheckProtectsCallsAndTransfers() {
-  let start = ByteCount(1000, 1000)
-  let still = ByteCount(1000 + 65535, 1000 + 65535)
-  func clear(online: Bool = true, audio: Bool = true, _ after: ByteCount?) -> Bool {
-    ActivityCheck.clear(online: online, audioIdle: audio, before: start, after: after)
-  }
-  #expect(clear(still))
-  #expect(!clear(audio: false, still))
-  #expect(!clear(ByteCount(1000 + 65536, 1000)))
-  #expect(!clear(ByteCount(1000, 1000 + 65536)))
-  // Reset or missing counters cannot prove that the Mac is idle.
-  #expect(!clear(ByteCount(0, 1000)) && !clear(nil))
-  #expect(!ActivityCheck.clear(online: true, audioIdle: true, before: nil, after: still))
-  // During an outage audio cannot block recovery, but a local transfer still does.
-  #expect(clear(online: false, audio: false, still))
-  #expect(!clear(online: false, ByteCount(1000 + 65536, 1000)))
 }
 @Test func invalidNames() {
   for name in ["", "-help", "Home", "abc\n", String(repeating: "A", count: 33)] {

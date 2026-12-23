@@ -178,8 +178,8 @@ private final class MobileAdapter: Adapter {
   var calls: [String] = []
   func ready(_ rules: Rules) -> Bool { nearby }
   func current() -> String? { name }
-  func join(_ name: String) -> Bool {
-    guard name != refuse else { return false }
+  func join(_ name: String, proceed: () -> Bool) -> Bool {
+    guard name != refuse, proceed() else { return false }
     calls.append(name)
     self.name = name
     return true

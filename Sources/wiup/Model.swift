@@ -29,6 +29,7 @@ struct Journal: Codable {
   var portalEnabled: Bool?
   var reconnectHistory: RetryHistory?
   var qualityHistory: RetryHistory?
+  var holds: HoldHistory?
   var reconnect: ReconnectGrant? {
     didSet { if oldValue != reconnect { reconnectHistory = nil } }
   }
@@ -178,7 +179,7 @@ struct Disk {
   private var excludeThrough = Date.distantPast
   @Published private(set) var decision = ChoicePolicy.Decision.stay
   // The last ordinary switch was held because this Mac appeared to be in use.
-  @Published private(set) var heldForActivity = false
+  @Published private(set) var lastHold: ActivityHold?
   @Published var personalLatency = PersonalLatency()
   @Published var experience = Experience()
   var recentExperience: Experience? {
@@ -828,6 +829,7 @@ struct Disk {
     resetHomeReading()
     log.events = []
     log.impacts = nil
+    log.holds = nil
     log.reconnectHistory = nil
     log.qualityHistory = nil
     tracker = ImpactTracker()
@@ -866,7 +868,7 @@ struct Disk {
     log = next
     choice = ChoicePolicy()
     decision = .stay
-    heldForActivity = false
+    lastHold = nil
     backupPolicy = BackupPolicy()
     reconnectPolicy = ReconnectPolicy()
     diskError = false
@@ -991,7 +993,7 @@ struct Disk {
         if lastScheduledKey?.name == key?.name { storeImpact(tracker.interrupt()) }
       }
       policy = Policy()
-      heldForActivity = false
+      lastHold = nil
       backupPolicy = BackupPolicy()
       reconnectPolicy = ReconnectPolicy()
       lastScheduledKey = key
@@ -1295,7 +1297,8 @@ struct Disk {
             self.busy = oneTime ? "Wi-Fi 전환 및 연결 확인 중" : "자동 개선 중 · 연결 전환 및 검증"
             self.redraw?()
           }
-        }
+        },
+        release: { updated.lastAction = journal.lastAction }
       ) {
         guard
           DispatchQueue.main.sync(execute: {
@@ -1323,18 +1326,25 @@ struct Disk {
       let refreshed =
         stamp == journal.lastAction && backup == nil ? nil : adapter.measure(confirmOutage: true)
       DispatchQueue.main.async {
-        if let time = self.joinedAt {
+        // A late hold stops before the change, so there is no attempt to review.
+        if let time = self.joinedAt, result.hold == nil {
           let receipt = self.tracker.switched(
             at: time, rules: rules, outcome: result, manual: oneTime, backup: backup != nil)
           let destination = refreshed?.key.flatMap { $0.name == rules.target ? $0 : nil }
           self.beginReview(
             receipt, target: quality?.target ?? backup?.target ?? destination,
             quality: quality != nil)
-          self.joinedAt = nil
         }
+        self.joinedAt = nil
         self.repairing = false
         self.switching = false
-        if ordinary { self.heldForActivity = result == .busy }
+        if ordinary {
+          self.lastHold = result.hold
+          if let hold = result.hold {
+            if self.log.holds == nil { self.log.holds = HoldHistory() }
+            self.log.holds?.record(hold, at: Date())
+          }
+        }
         self.log.lastAction = stamp
         if quality != nil && stamp != journal.lastAction { self.log.qualityHold = held }
         if let refreshed {

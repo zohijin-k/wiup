@@ -183,6 +183,7 @@ struct QualityComparison: View {
 
 struct ImpactPanel: View {
   let items: [Impact]
+  var holds: HoldHistory? = nil
   let now: Date
   @State private var chosen: UUID?
   private var index: Int { items.firstIndex { $0.id == chosen } ?? 0 }
@@ -228,6 +229,10 @@ struct ImpactPanel: View {
         }
       } else if !items.isEmpty {
         Text("자동 조치 없음   ·   전환 없이 회복 \(stats.unassisted)건").foregroundStyle(Color.muted)
+      }
+      if let held = holds?.summary(now: now) {
+        Text("최근 30일 우선 전환 보류  ·  " + held)
+          .font(.callout).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
       }
       if items.isEmpty {
         Text("아직 기록된 조치가 없어요. 자동 조치가 이뤄지면 전후 차이와 5분 뒤 결과가 여기에 표시돼요.")

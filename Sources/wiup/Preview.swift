@@ -315,7 +315,15 @@ import WiupCore
             demo.page == 1 && demo.records.section == .events && demo.records.eventAnchor == nil)
         }
         if index >= 79 { demo.log.impacts = [receipt(540, .noGain)] }
-        if index == 63 { demo.log.impacts = [receipt(120, .pending)] }
+        if index == 63 {
+          demo.log.impacts = [receipt(120, .pending)]
+          var holds = HoldHistory()
+          for (hours, reason) in [(50.0, ActivityHold.audio), (26, .transfer), (3, .audio)] {
+            holds.record(reason, at: demo.clock.addingTimeInterval(-hours * 3600))
+          }
+          demo.log.holds = holds
+          precondition(holds.count(.audio, now: demo.clock) == 2)
+        }
         content = AnyView(
           Panel(model: demo).environment(\.dynamicTypeSize, index == 60 ? .accessibility1 : .large))
       } else if index >= 55 {

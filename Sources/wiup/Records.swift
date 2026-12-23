@@ -127,7 +127,8 @@ struct Records: View {
       } else if state.section == .events {
         ScrollView {
           LazyVStack(spacing: 0) {
-            ImpactPanel(items: model.log.impacts ?? [], now: model.clock)
+            ImpactPanel(
+              items: model.log.impacts ?? [], holds: model.log.holds, now: model.clock)
             ForEach(model.log.events) { item in
               HStack {
                 Text(item.time.formatted(date: .abbreviated, time: .standard))
