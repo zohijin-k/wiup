@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>wiup</string>
+<key>CFBundleIdentifier</key><string>io.github.zohijin-k.WAVI</string>
+<key>CFBundleExecutable</key><string>wiup</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>wiup.icns</string>
+<key>CFBundleShortVersionString</key><string>3.0.0</string>
+<key>CFBundleVersion</key><string>40</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSLocationUsageDescription</key><string>저장된 Wi-Fi 이름과 신호를 비교하는 데 필요합니다. 위치 좌표는 읽거나 저장하지 않습니다.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>저장된 Wi-Fi 신호를 비교하고 전환할 망을 구분합니다. 위치 좌표는 저장하지 않습니다.</string>
+<key>NSLocalNetworkUsageDescription</key><string>공유기 응답 시간을 측정하고, 연결한 집 공유기의 인터넷 상태와 전체 사용량을 확인합니다.</string>
+</dict></plist>

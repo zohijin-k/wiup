@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+.DS_Store
+dist/
+*.xcuserstate
+
+.wiup-signing-identity
+history.json
+*.p12
+*.pfx
+*.key
+*.pem
+.env
+.env.*
