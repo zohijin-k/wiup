@@ -177,6 +177,8 @@ struct Disk {
   private var coverageKey: ReconnectGrant?
   private var excludeThrough = Date.distantPast
   @Published private(set) var decision = ChoicePolicy.Decision.stay
+  // The last ordinary switch was held because this Mac appeared to be in use.
+  @Published private(set) var heldForActivity = false
   @Published var personalLatency = PersonalLatency()
   @Published var experience = Experience()
   var recentExperience: Experience? {
@@ -864,6 +866,7 @@ struct Disk {
     log = next
     choice = ChoicePolicy()
     decision = .stay
+    heldForActivity = false
     backupPolicy = BackupPolicy()
     reconnectPolicy = ReconnectPolicy()
     diskError = false
@@ -988,6 +991,7 @@ struct Disk {
         if lastScheduledKey?.name == key?.name { storeImpact(tracker.interrupt()) }
       }
       policy = Policy()
+      heldForActivity = false
       backupPolicy = BackupPolicy()
       reconnectPolicy = ReconnectPolicy()
       lastScheduledKey = key
@@ -1267,10 +1271,15 @@ struct Disk {
     quality: QualityPair? = nil
   ) {
     let generation = homeGeneration
+    // A confirmed manual switch, backup and quality switching use separate checks.
+    let ordinary = !oneTime && backup == nil && quality == nil
     let adapter = MacAdapter(
       minimumGain: oneTime ? SignalComparison.minimumGain : nil, backup: backup,
       checkPortals: portalEnabled, selection: selection, qualityPair: quality, profiles: places,
-      expectedSource: currentKey)
+      expectedSource: currentKey, protectsActivity: ordinary,
+      sourceOnline: latest.map {
+        $0.link.sample.reachable || $0.tcpReached || $0.portal == .clear
+      } ?? true)
     cancelNameRead()
     switching = true
     busy = backup != nil ? "비상 연결 확인 중" : rules.mode == .automatic ? "전환 조건 확인 중" : "모의 실행 중"
@@ -1325,6 +1334,7 @@ struct Disk {
         }
         self.repairing = false
         self.switching = false
+        if ordinary { self.heldForActivity = result == .busy }
         self.log.lastAction = stamp
         if quality != nil && stamp != journal.lastAction { self.log.qualityHold = held }
         if let refreshed {

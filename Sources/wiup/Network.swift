@@ -63,6 +63,9 @@ struct MacAdapter: Adapter {
   var qualityPair: QualityPair? = nil
   var profiles = PlaceBook()
   var expectedSource: ReconnectGrant? = nil
+  // Set for the ordinary preferred-network switch. Other paths have their own checks.
+  var protectsActivity = false
+  var sourceOnline = true
   private var wifi: CWInterface? { CWWiFiClient.shared().interface() }
   private func gateway(_ device: String) -> String? {
     let rows = Command.text("/sbin/route", ["-n", "get", "default"]).split(separator: "\n")
@@ -339,6 +342,14 @@ struct MacAdapter: Adapter {
         }
     }
     return true
+  }
+  func idle() -> Bool {
+    guard protectsActivity else { return true }
+    guard let id = wifi?.interfaceName, let before = HomeClient.macCount(id) else { return false }
+    Thread.sleep(forTimeInterval: 1)
+    return ActivityCheck.clear(
+      online: sourceOnline, audioIdle: AudioActivity.idle(), before: before,
+      after: HomeClient.macCount(id))
   }
   func join(_ name: String) -> Bool {
     guard let device = wifi, let id = device.interfaceName, let expectedSource,

@@ -107,6 +107,7 @@ public struct Policy {
 
 public enum Outcome: String {
   case unavailable = "전환 보류 · 저장된 보호망과 신호를 확인해 줘요"
+  case busy = "전환 보류 · 오디오 사용이나 전송이 끝나면 다시 확인해요"
   case dryRun = "모의 실행 · 우선 Wi-Fi로 전환할 수 있어요"
   case changed = "우선 Wi-Fi 연결과 인터넷 응답을 확인했어요"
   case retained = "전환 실패 · 원래 연결을 유지했어요"
@@ -115,11 +116,34 @@ public enum Outcome: String {
   case cancelled = "연결이 바뀌어 전환을 중단했어요"
 }
 
+/// Moving to a preferred network is optional, so it must not interrupt work in progress.
+public enum ActivityCheck {
+  /// Bytes in either direction over about one second, roughly 0.5 Mbps. Ordinary
+  /// background traffic often passes the stricter 32 KiB limit used for reconnects.
+  public static let limit: UInt64 = 65536
+  /// Audio only needs protection while the internet responds. Transfers can be local,
+  /// so unknown or busy traffic counters always hold the switch.
+  public static func clear(
+    online: Bool, audioIdle: Bool, before: ByteCount?, after: ByteCount?
+  ) -> Bool {
+    guard let before, let after, after.down >= before.down, after.up >= before.up,
+      after.down - before.down < limit, after.up - before.up < limit
+    else { return false }
+    return !online || audioIdle
+  }
+}
+
 public protocol Adapter {
   func ready(_ rules: Rules) -> Bool
+  /// Checked last, before the cooldown is reserved. A hold is not an attempt.
+  func idle() -> Bool
   func current() -> String?
   func join(_ name: String) -> Bool
   func verify() -> Link
+}
+
+extension Adapter {
+  public func idle() -> Bool { true }
 }
 
 public enum Recovery {
@@ -130,6 +154,7 @@ public enum Recovery {
     guard rules.valid, rules.mode != .monitor, adapter.current() == rules.source,
       adapter.ready(rules), adapter.current() == rules.source
     else { return .unavailable }
+    guard adapter.idle() else { return .busy }
     if rules.mode == .preview { return .dryRun }
     guard reserve(), adapter.current() == rules.source else { return .cancelled }
     willJoin()

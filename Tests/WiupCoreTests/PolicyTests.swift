@@ -18,10 +18,12 @@ private func link(_ name: String? = "Home", _ time: Double = 0, ok: Bool = true)
 private final class Fake: Adapter {
   var name: String? = "Home"
   var available = true
+  var inactive = true
   var changes = [String]()
   var responses = [Link]()
   func current() -> String? { name }
   func ready(_ rules: Rules) -> Bool { available }
+  func idle() -> Bool { inactive }
   func join(_ name: String) -> Bool {
     changes.append(name)
     self.name = name
@@ -92,6 +94,56 @@ private final class Fake: Adapter {
   fake.available = false
   #expect(Recovery.run(rules(), adapter: fake) { true } == .unavailable)
   #expect(fake.changes.isEmpty)
+}
+@Test func holdsWhileMacIsInUse() {
+  for mode in [Mode.automatic, .preview] {
+    let fake = Fake()
+    fake.inactive = false
+    // A hold must not consume the one-hour cooldown.
+    let outcome = Recovery.run(
+      rules(mode), adapter: fake, willJoin: { Issue.record("unexpected switch") },
+      reserve: {
+        Issue.record("unexpected write")
+        return true
+      })
+    #expect(outcome == .busy)
+    #expect(fake.changes.isEmpty)
+  }
+  let fake = Fake()
+  fake.inactive = false
+  #expect(Recovery.run(rules(), adapter: fake) { true } == .busy)
+  fake.inactive = true
+  #expect(Recovery.run(rules(), adapter: fake) { true } == .changed)
+}
+@Test func unavailableNetworkIsNotReportedAsBusy() {
+  let fake = Fake()
+  fake.available = false
+  fake.inactive = false
+  #expect(Recovery.run(rules(), adapter: fake) { true } == .unavailable)
+}
+@Test func heldSwitchIsReconsideredAfterThreeObservations() {
+  var policy = Policy()
+  let checks = (0..<6).map {
+    policy.eligible(link("Home", Double($0 * 30)), rules: rules(), lastAction: nil)
+  }
+  #expect(checks == [false, false, true, false, false, true])
+}
+@Test func activityCheckProtectsCallsAndTransfers() {
+  let start = ByteCount(1000, 1000)
+  let still = ByteCount(1000 + 65535, 1000 + 65535)
+  func clear(online: Bool = true, audio: Bool = true, _ after: ByteCount?) -> Bool {
+    ActivityCheck.clear(online: online, audioIdle: audio, before: start, after: after)
+  }
+  #expect(clear(still))
+  #expect(!clear(audio: false, still))
+  #expect(!clear(ByteCount(1000 + 65536, 1000)))
+  #expect(!clear(ByteCount(1000, 1000 + 65536)))
+  // Reset or missing counters cannot prove that the Mac is idle.
+  #expect(!clear(ByteCount(0, 1000)) && !clear(nil))
+  #expect(!ActivityCheck.clear(online: true, audioIdle: true, before: nil, after: still))
+  // During an outage audio cannot block recovery, but a local transfer still does.
+  #expect(clear(online: false, audio: false, still))
+  #expect(!clear(online: false, ByteCount(1000 + 65536, 1000)))
 }
 @Test func invalidNames() {
   for name in ["", "-help", "Home", "abc\n", String(repeating: "A", count: 33)] {

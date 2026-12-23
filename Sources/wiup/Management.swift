@@ -83,6 +83,7 @@ struct Management: View {
     }
     if model.ssid == rule.target { return "이미 우선 Wi-Fi를 사용 중이에요. 지금은 할 일이 없어요." }
     if model.ssid != rule.source { return "보조 Wi-Fi에 연결되면 조건을 확인해요." }
+    if model.heldForActivity { return "오디오 사용이나 전송이 끝나면 전환 조건을 다시 확인해요." }
     return rule.mode == .preview
       ? "결과는 관측 기록 → 상태 변화 · 조치에서 볼 수 있어요." : "우선 Wi-Fi의 신호와 전환 조건을 확인하고 있어요."
   }
@@ -175,7 +176,7 @@ struct Management: View {
             Text(
               model.wantsQuality
                 ? "\(model.draft.source) → \(model.draft.target)\n두 곳 모두 요금 부담이 없는 일반 Wi-Fi인지 확인하세요. 두 접속 지점에서만 전환하며 오디오 사용과 전송량을 확인해요. 두 번 연속 개선이 없으면 최대 72시간 전환을 보류해요. 모든 통화를 감지할 수 없어 연결이 끊길 수 있어요."
-                : "\(model.draft.source) → \(model.draft.target)\n현재 연결이 정상이어도 전환하며 잠시 끊길 수 있습니다. 인터넷 응답이 없으면 이전 Wi-Fi로 복귀를 시도합니다. 핫스팟은 모바일 데이터를 사용할 수 있습니다."
+                : "\(model.draft.source) → \(model.draft.target)\n현재 연결이 정상이어도 전환하며 잠시 끊길 수 있습니다. 오디오 사용이나 데이터 전송이 확인되면 보류하지만 모든 통화를 감지할 수는 없습니다. 인터넷 응답이 없으면 이전 Wi-Fi로 복귀를 시도합니다. 핫스팟은 모바일 데이터를 사용할 수 있습니다."
             )
           }
       }

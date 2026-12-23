@@ -99,7 +99,7 @@ public struct QualitySummary: Codable, Equatable, Sendable {
 }
 
 extension Sample {
-  var reachable: Bool {
+  public var reachable: Bool {
     remote != nil || quality?.tcpReached == true || (quality?.echoes?.received ?? 0) > 0
   }
 }

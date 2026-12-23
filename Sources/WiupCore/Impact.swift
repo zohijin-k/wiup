@@ -133,7 +133,7 @@ public struct ImpactTracker {
     case .retained: result = .retained
     case .failed: result = .failed
     case .cancelled: result = .interrupted
-    case .unavailable, .dryRun: return nil
+    case .unavailable, .busy, .dryRun: return nil
     }
     let fresh = recent.last.map { (0...90).contains(time.timeIntervalSince($0.time)) } == true
     let rows = network == source && fresh ? recent : []
