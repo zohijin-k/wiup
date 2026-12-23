@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>wiup</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>wiup.icns</string>
-<key>CFBundleShortVersionString</key><string>3.0.0</string>
-<key>CFBundleVersion</key><string>40</string>
+<key>CFBundleShortVersionString</key><string>3.1.0</string>
+<key>CFBundleVersion</key><string>41</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocationUsageDescription</key><string>저장된 Wi-Fi 이름과 신호를 비교하는 데 필요합니다. 위치 좌표는 읽거나 저장하지 않습니다.</string>
