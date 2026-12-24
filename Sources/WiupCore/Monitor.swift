@@ -86,17 +86,20 @@ public struct Monitor {
 }
 
 /// Wi-Fi names whose gateway stayed silent, so rejoining or roaming needs no new wait.
-/// Kept in memory only, and forgotten as soon as that gateway answers.
+/// Kept in memory only, and forgotten once that gateway answers three checks in a row.
+/// A single answer is common while moving between access points of a managed network.
 public struct SilentRouters {
-  private var names = Set<String>()
+  /// Consecutive answers seen from each gateway that is known to be silent.
+  private var answers = [String: Int]()
   public init() {}
-  public func contains(_ name: String?) -> Bool { name.map(names.contains) ?? false }
+  public func contains(_ name: String?) -> Bool { name.map { answers[$0] != nil } ?? false }
   public mutating func observe(_ name: String?, _ monitor: Monitor) {
     guard let name, let last = monitor.recent.last else { return }
     if last.local != nil {
-      names.remove(name)
-    } else if monitor.routerSilent {
-      names.insert(name)
+      guard let count = answers[name] else { return }
+      answers[name] = count < 2 ? count + 1 : nil
+    } else if answers[name] != nil || monitor.routerSilent {
+      answers[name] = 0
     }
   }
 }

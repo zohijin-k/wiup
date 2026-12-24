@@ -61,8 +61,33 @@ struct SilentRouterTests {
 
     known.observe("Campus", monitor([]))
     #expect(known.contains("Campus"))
+  }
+  @Test func onlyRepeatedAnswersEndTheSilence() {
+    var known = SilentRouters()
+    known.observe("Campus", monitor([(nil, 10), (nil, 10), (nil, 10)]))
     known.observe("Campus", monitor([(4, 10)]))
+    known.observe("Campus", monitor([(4, 10), (4, 10)]))
+    #expect(known.contains("Campus"))
+    // Silence in between starts the count again.
+    known.observe("Campus", monitor([(4, 10), (4, 10), (nil, 10)]))
+    known.observe("Campus", monitor([(4, 10)]))
+    known.observe("Campus", monitor([(4, 10), (4, 10)]))
+    #expect(known.contains("Campus"))
+    known.observe("Campus", monitor([(4, 10), (4, 10), (4, 10)]))
     #expect(!known.contains("Campus"))
+    // An answering gateway is never learned as silent.
+    known.observe("Home", monitor([(4, 10)]))
+    #expect(!known.contains("Home"))
+  }
+  /// Recorded while walking between buildings on one managed network.
+  @Test func oneAnswerWhileMovingKeepsTheNextPlaceNormal() {
+    var known = SilentRouters()
+    known.observe("Campus", monitor([(nil, 10), (nil, 10), (nil, 10)]))
+    known.observe("Campus", monitor([(281, 14)], dbm: -78))
+    known.observe("Campus", monitor([]))
+    let arrival = Sample(time: now, dbm: -73, local: nil, remote: 9)
+    let arrived = Monitor([arrival], now: now, silentRouter: known.contains("Campus"))
+    #expect(arrived.advice == .weakButResponsive && resolve(arrived) == .normal)
   }
   @Test func manualCheckUsesWhatIsKnown() {
     let manual = Sample(time: now, dbm: -60, local: nil, remote: 10)
