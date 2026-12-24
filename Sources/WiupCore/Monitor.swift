@@ -48,7 +48,7 @@ public enum Zone: String, CaseIterable {
 public struct Monitor {
   public let recent: [Sample]
   private let knownSilentRouter: Bool
-  /// Pass `silentRouter` when judging one manual check on a network already known to be silent.
+  /// Pass `silentRouter` when this network's gateway is already known to be silent.
   public init(
     _ samples: [Sample], now: Date = Date(), paused: Bool = false, silentRouter: Bool = false
   ) {
@@ -83,6 +83,22 @@ public struct Monitor {
     lamp(z) >= .caution && recent.filter { z.lamp($0) >= .caution }.count >= 3
   }
 
+}
+
+/// Wi-Fi names whose gateway stayed silent, so rejoining or roaming needs no new wait.
+/// Kept in memory only, and forgotten as soon as that gateway answers.
+public struct SilentRouters {
+  private var names = Set<String>()
+  public init() {}
+  public func contains(_ name: String?) -> Bool { name.map(names.contains) ?? false }
+  public mutating func observe(_ name: String?, _ monitor: Monitor) {
+    guard let name, let last = monitor.recent.last else { return }
+    if last.local != nil {
+      names.remove(name)
+    } else if monitor.routerSilent {
+      names.insert(name)
+    }
+  }
 }
 
 public enum Transition: Equatable {

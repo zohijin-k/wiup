@@ -550,7 +550,11 @@ struct Disk {
     guard let speed = sessionSpeed else { return nil }
     return currentPlace?.comparison(for: speed) ?? SpeedComparison(speed, previous: [])
   }
-  var monitor: Monitor { Monitor(sessionRows, now: clock, paused: paused) }
+  private var silentRouters = SilentRouters()
+  var monitor: Monitor {
+    Monitor(
+      sessionRows, now: clock, paused: paused, silentRouter: silentRouters.contains(ssid))
+  }
   private let manager = CLLocationManager()
   private var timer: Timer?
   private var policy = Policy()
@@ -1012,7 +1016,9 @@ struct Disk {
       !loginPending && afterSwitch == nil && snapshot.wired == false && s.time > excludeThrough
     experience.observe(
       s, key: key, load: snapshot.burst, eligible: eligible && !(key.map(places.isTarget) ?? false),
-      routerSilent: Monitor(sessionRows + [s], now: clock).routerSilent)
+      routerSilent: Monitor(
+        sessionRows + [s], now: clock, silentRouter: silentRouters.contains(snapshot.link.name)
+      ).routerSilent)
     if let issue = experience.opened, let detail = experience.evidence {
       event(issue.title + " · " + detail)
     }
@@ -1062,6 +1068,7 @@ struct Disk {
     }
     log.weekly?.observe(s)
     log.samples = Array((log.samples + [s]).suffix(2880))
+    silentRouters.observe(snapshot.link.name, monitor)
     highLatency = LatencyHistory.elevated(log.samples)
     records.prune(log, elevated: highLatency)
     let rules = log.rules

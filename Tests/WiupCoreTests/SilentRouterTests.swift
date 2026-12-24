@@ -45,6 +45,25 @@ struct SilentRouterTests {
     let unsignalled = monitor([(nil, 10), (nil, 10), (nil, 10)], dbm: nil)
     #expect(unsignalled.advice == .missingSignal && resolve(unsignalled) == .inactive)
   }
+  @Test func rejoiningAKnownNetworkNeedsNoNewWait() {
+    var known = SilentRouters()
+    known.observe("Campus", monitor([(nil, 10), (nil, 10)]))
+    #expect(!known.contains("Campus"))
+    known.observe("Campus", monitor([(nil, 10), (nil, 10), (nil, 10)]))
+    known.observe(nil, monitor([(nil, 10), (nil, 10), (nil, 10)]))
+    #expect(known.contains("Campus") && !known.contains("Home") && !known.contains(nil))
+
+    let first = Sample(time: now, dbm: -60, local: nil, remote: 10)
+    let rejoined = Monitor([first], now: now, silentRouter: known.contains("Campus"))
+    #expect(rejoined.advice == .stable && resolve(rejoined) == .normal)
+    let elsewhere = Monitor([first], now: now, silentRouter: known.contains("Home"))
+    #expect(elsewhere.advice == .missingRouter && resolve(elsewhere) == .inactive)
+
+    known.observe("Campus", monitor([]))
+    #expect(known.contains("Campus"))
+    known.observe("Campus", monitor([(4, 10)]))
+    #expect(!known.contains("Campus"))
+  }
   @Test func manualCheckUsesWhatIsKnown() {
     let manual = Sample(time: now, dbm: -60, local: nil, remote: 10)
     let silent = monitor([(nil, 10), (nil, 10), (nil, 10)])
