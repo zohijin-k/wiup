@@ -129,7 +129,7 @@ swift test                 # 가상의 네트워크로 실행하며 실제 Wi-Fi
 swift run wiup --check     # Wi-Fi 이름 없이 실제 상태를 한 번 측정합니다
 ```
 
-판단 규칙은 [Sources/WiupCore](Sources/WiupCore), 화면과 macOS 연동은 [Sources/wiup](Sources/wiup)에 있습니다. 코드 구성과 검증 방법은 [CONTRIBUTING.md](CONTRIBUTING.md), 버전별 변경 사항은 [릴리스](https://github.com/zohijin-k/wiup/releases)를 확인하세요.
+판단 규칙은 [Sources/WiupCore](Sources/WiupCore), 화면과 macOS 연동은 [Sources/wiup](Sources/wiup)에 있습니다. 빌드, 테스트, 릴리스 방법과 변경 이유는 [개발 문서](docs/development.md), 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md), 버전별 변경 사항은 [릴리스](https://github.com/zohijin-k/wiup/releases)를 확인하세요.
 
 ## 라이선스
 
