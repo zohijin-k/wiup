@@ -47,7 +47,12 @@ public enum Zone: String, CaseIterable {
 
 public struct Monitor {
   public let recent: [Sample]
-  public init(_ samples: [Sample], now: Date = Date(), paused: Bool = false) {
+  private let knownSilentRouter: Bool
+  /// Pass `silentRouter` when judging one manual check on a network already known to be silent.
+  public init(
+    _ samples: [Sample], now: Date = Date(), paused: Bool = false, silentRouter: Bool = false
+  ) {
+    knownSilentRouter = silentRouter
     var limit = now
     var reversed = [Sample]()
     if !paused {
@@ -60,6 +65,19 @@ public struct Monitor {
     recent = reversed.reversed()
   }
   public func lamp(_ z: Zone) -> Lamp { recent.last.map(z.lamp) ?? .unknown }
+  /// Many managed networks drop pings to the gateway while the internet works.
+  /// Display only. Recovery and switching rules never use this.
+  public var routerSilent: Bool {
+    guard let last = recent.last, last.local == nil else { return false }
+    let tail = recent.suffix(3)
+    return knownSilentRouter
+      || (tail.count == 3 && tail.allSatisfy { $0.local == nil }
+        && tail.contains { $0.remote != nil })
+  }
+  /// Every reading is known, apart from a gateway that never answers.
+  public var measured: Bool {
+    Zone.allCases.allSatisfy { lamp($0) != .unknown || ($0 == .router && routerSilent) }
+  }
   public func count(_ color: Lamp) -> Int { Zone.allCases.filter { lamp($0) == color }.count }
   public func repeated(_ z: Zone) -> Bool {
     lamp(z) >= .caution && recent.filter { z.lamp($0) >= .caution }.count >= 3

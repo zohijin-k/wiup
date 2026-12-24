@@ -87,8 +87,9 @@ public struct Experience {
     }
   }
 
-  public mutating func observe(_ s: Sample, key: ReconnectGrant?, load: BurstLoad?, eligible: Bool)
-  {
+  public mutating func observe(
+    _ s: Sample, key: ReconnectGrant?, load: BurstLoad?, eligible: Bool, routerSilent: Bool = false
+  ) {
     opened = nil
     guard eligible, let key, s.active, s.remote != nil, let echoes = s.quality?.echoes,
       echoes.sent == 5, echoes.received > 0
@@ -104,7 +105,7 @@ public struct Experience {
     self.key = key
     rows.removeAll { s.time.timeIntervalSince($0.at) > 300 }
     let median = echoes.medianMS
-    let localOK = (s.local ?? 81) <= 80
+    let localOK = s.local.map { $0 <= 80 } ?? routerSilent
     let missed = echoes.sent - echoes.received
     let varies =
       (echoes.jitter ?? 0) >= 30

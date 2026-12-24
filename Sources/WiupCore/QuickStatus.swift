@@ -27,7 +27,7 @@ public struct QuickStatus: Equatable {
     } else if checking {
       self.init("다시 확인 중", "잠시만 기다려 주세요.", .inactive)
     } else if let manual {
-      let result = Monitor([manual], now: manual.time)
+      let result = Monitor([manual], now: manual.time, silentRouter: monitor.routerSilent)
       switch result.advice {
       case .stable, .weakButResponsive:
         self.init("다시 확인했어요", "지금은 정상적으로 응답해요.", .normal)

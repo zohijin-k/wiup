@@ -704,13 +704,17 @@ import WiupCore
 
   // Menu previews contain no real network names or observations.
   private static func drawQuickPanels() {
-    for scenario in ["normal", "weak", "slow", "offline", "paused", "light", "missingRouter"] {
+    let scenarios = [
+      "normal", "weak", "slow", "offline", "paused", "light", "missingRouter", "silentRouter",
+    ]
+    for scenario in scenarios {
       var journal = Journal()
       let delay = scenario == "slow"
       journal.samples = (0..<3).map { i in
-        Sample(
+        let silent = scenario == "silentRouter" || (scenario == "missingRouter" && i == 2)
+        return Sample(
           time: Date().addingTimeInterval(Double(i - 2) * 30),
-          dbm: scenario == "weak" ? -76 : -55, local: scenario == "missingRouter" ? nil : 4,
+          dbm: scenario == "weak" ? -76 : -55, local: silent ? nil : 4,
           remote: scenario == "offline" ? nil : delay ? 175 : 10)
       }
       var assistance = Assistance()
@@ -745,6 +749,9 @@ import WiupCore
       if scenario == "missingRouter" {
         precondition(host.button?.image != nil && host.button?.imagePosition == .imageOnly)
         precondition(host.button?.toolTip == "연결 상태 새로고침" && host.button?.isEnabled == true)
+      }
+      if scenario == "silentRouter" {
+        precondition(menu.items[0].title == "연결 정상  ·  Home 5G" && host.button == nil)
       }
       if scenario == "weak" { precondition(host.button == nil) }
       if scenario == "paused" { precondition(host.button?.title == "관측 재개") }

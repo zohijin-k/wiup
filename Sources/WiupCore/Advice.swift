@@ -23,7 +23,7 @@ public enum Advice: Equatable {
     case .offline: return "다시 확인해 보세요. 계속 응답이 없으면 다른 기기에서도 웹을 열어 보세요."
     case .routerSlow: return "공유기 가까이 이동한 뒤 다시 확인해 보세요."
     case .internetSlow: return "큰 파일 전송을 잠시 멈추고 다시 확인해 보세요."
-    case .missingRouter: return "Mac의 로컬 네트워크 권한을 확인해 주세요."
+    case .missingRouter: return "인터넷은 응답해요. 공유기는 다음 관측에서 다시 확인할게요."
     case .missingSignal: return "Mac의 Wi-Fi 연결을 확인해 주세요."
     case .weakButResponsive: return "지금은 그대로 써도 돼요. 끊기면 공유기 가까이에서 다시 확인해 보세요."
     case .unstable: return "최근 응답이 불안정했어요. 끊김이 계속되면 다른 Wi-Fi 신호를 비교해 보세요."
@@ -47,7 +47,7 @@ extension Monitor {
     if let alert { return alert }
     if lamp(.router) == .caution { return .routerSlow }
     if lamp(.internet) == .caution { return .internetSlow }
-    if last.local == nil { return .missingRouter }
+    if last.local == nil && !routerSilent { return .missingRouter }
     if last.dbm == nil { return .missingSignal }
     if recent.filter({ Zone.internet.lamp($0) >= .caution || Zone.router.lamp($0) >= .caution })
       .count >= 2
@@ -66,6 +66,9 @@ extension Monitor {
   public var nextStep: String {
     if alert == nil && (advice == .routerSlow || advice == .internetSlow) {
       return "다음 관측에서 다시 확인할게요. 지금은 그대로 써도 돼요."
+    }
+    if routerSilent && advice == .stable {
+      return "인터넷 응답은 정상이에요. 이 망의 공유기는 확인 요청에 답하지 않아요. 집 Wi-Fi에서도 이렇다면 Mac의 로컬 네트워크 권한을 확인하세요."
     }
     return advice.text
   }

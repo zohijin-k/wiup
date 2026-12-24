@@ -141,7 +141,7 @@ struct Panel: View {
   }
   private func grade(_ zone: Zone) -> (String, Color) {
     switch m.lamp(zone) {
-    case .unknown: return ("미확인", .detail)
+    case .unknown: return (zone == .router && m.routerSilent ? "응답 없음" : "미확인", .detail)
     case .failure: return ("실패", .warning)
     case .caution: return (zone == .wifi ? "약함" : "지연", .warning)
     case .good:

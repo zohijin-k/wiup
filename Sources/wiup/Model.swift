@@ -978,7 +978,7 @@ struct Disk {
       }
       let local = s.local.map { "\(Int($0.rounded())) ms" } ?? "미확인"
       let remote = s.remote.map { "\(Int($0.rounded())) ms" } ?? "미확인"
-      let result = Monitor([s], now: s.time).advice
+      let result = Monitor([s], now: s.time, silentRouter: monitor.routerSilent).advice
       notice = "방금 확인 · \(result.title) · 공유기 \(local) · 인터넷 \(remote)"
       return
     }
@@ -1011,7 +1011,8 @@ struct Disk {
     let eligible =
       !loginPending && afterSwitch == nil && snapshot.wired == false && s.time > excludeThrough
     experience.observe(
-      s, key: key, load: snapshot.burst, eligible: eligible && !(key.map(places.isTarget) ?? false))
+      s, key: key, load: snapshot.burst, eligible: eligible && !(key.map(places.isTarget) ?? false),
+      routerSilent: Monitor(sessionRows + [s], now: clock).routerSilent)
     if let issue = experience.opened, let detail = experience.evidence {
       event(issue.title + " · " + detail)
     }

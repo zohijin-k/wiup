@@ -13,7 +13,7 @@ public enum Indicator: String, CaseIterable, Sendable {
     if paused { return .inactive }
     if repairing { return .repairing }
     if remedy != nil { return .degraded }
-    return monitor.count(.unknown) == 0 ? .normal : .inactive
+    return monitor.measured ? .normal : .inactive
   }
 
   // Center of the dot in a square whose positive Y direction is down.
