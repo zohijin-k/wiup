@@ -287,4 +287,4 @@ swift run wiup --preview --sizes  # also checks window restoration and renders s
 
 The core is a deterministic Swift package. The AppKit and SwiftUI client owns sampling and macOS adapters. See [CONTRIBUTING.md](CONTRIBUTING.md) for the test matrix and [SECURITY.md](SECURITY.md) for reporting issues.
 
-Version 3.1.1 · MIT
+Version 3.1.2 · MIT
