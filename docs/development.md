@@ -127,7 +127,9 @@ Finder에서는 [update.command](../scripts/update.command)를 실행하세요. 
 
 ## 6. CI
 
-[test.yml](../.github/workflows/test.yml)은 브랜치 푸시와 PR마다 `macos-15`에서 `swift test`와 `scripts/build.sh`를 실행합니다. 제한 시간은 15분입니다. Markdown과 `docs/`만 바꾼 경우와 태그 푸시에는 실행하지 않습니다.
+[test.yml](../.github/workflows/test.yml)은 브랜치 푸시와 PR마다 `macos-15-intel`에서 `swift test`와 `scripts/build.sh`를 실행합니다. 제한 시간은 15분입니다. Markdown과 `docs/`만 바꾼 경우와 태그 푸시에는 실행하지 않습니다.
+
+Apple 칩을 쓰는 `macos-15`는 러너를 배정받지 못해 실패하는 일이 잦아 2026-12-25에 Intel 러너로 바꿨습니다. CI는 Intel에서만 확인하므로, 릴리스 전에는 Apple 칩 Mac에서도 `swift test`와 빌드를 실행하세요.
 
 ## 7. 릴리스
 
